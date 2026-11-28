@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Smart Room Monitoring</title>
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+    <!-- HEADER -->
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">SR</div>
+            <div>
+                <h1>SMART ROOM MONITORING</h1>
+                <p>Intelligent Room Temperature Control System</p>
+            </div>
+        </div>
+
+        <div class="system-status offline" id="system-status">
+            <span class="status-dot"></span>
+            <span id="status-text">ESP32 OFFLINE</span>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <!-- JUDUL DASHBOARD -->
+        <section class="welcome">
+            <div>
+                <h2>Dashboard Monitoring</h2>
+                <p>Monitoring suhu dan jumlah orang untuk optimalisasi suhu ruangan.</p>
+            </div>
+
+            <div class="date-time" id="timestamp">
+                --
+            </div>
+        </section>
+
+        <!-- MONITORING CARDS -->
+        <section class="cards">
+
+            <!-- SUHU -->
+            <div class="card temperature-card">
+                <div class="card-top">
+                    <span class="card-icon">🌡️</span>
+                    <span class="card-label">TEMPERATUR</span>
+                </div>
+                <h3>
+                    <span id="temperature">--</span>
+                    <small>°C</small>
+                </h3>
+                <p>Suhu ruangan DHT11</p>
+            </div>
+
+            <!-- KELEMBAPAN -->
+            <div class="card humidity-card">
+                <div class="card-top">
+                    <span class="card-icon">💧</span>
+                    <span class="card-label">KELEMBAPAN</span>
+                </div>
+                <h3>
+                    <span id="humidity">--</span>
+                    <small>%</small>
+                </h3>
+                <p>Kelembapan ruangan DHT11</p>
+            </div>
+
+            <!-- JUMLAH ORANG -->
+            <div class="card people-card">
+                <div class="card-top">
+                    <span class="card-icon">👥</span>
+                    <span class="card-label">JUMLAH ORANG</span>
+                </div>
+                <h3>
+                    <span id="people">0</span>
+                    <small>Orang</small>
+                </h3>
+                <p>Deteksi manusia YOLOv8</p>
+            </div>
+
+            <!-- KECEPATAN KIPAS -->
+            <div class="card fan-card">
+                <div class="card-top">
+                    <span class="card-icon">🌀</span>
+                    <span class="card-label">KECEPATAN KIPAS</span>
+                </div>
+                <h3>
+                    <span id="fan-speed">0</span>
+                    <small>%</small>
+                </h3>
+                <p id="fan-status">OFF</p>
+            </div>
+
+        </section>
+
+        <!-- PANEL KONTROL KIPAS (OTOMATIS / MANUAL) -->
+        <section class="panel control-panel">
+            <div class="panel-header">
+                <div>
+                    <h2>🎛️ KONTROL KIPAS</h2>
+                    <p>Pilih mode kendali otomatis atau atur kecepatan secara manual</p>
+                </div>
+
+                <div class="mode-buttons">
+                    <button type="button" id="btn-auto" class="btn-mode active" onclick="setControlMode('AUTO')">
+                        OTOMATIS
+                    </button>
+                    <button type="button" id="btn-manual" class="btn-mode" onclick="setControlMode('MANUAL')">
+                        MANUAL
+                    </button>
+                </div>
+            </div>
+
+            <div id="manual-control-box" class="manual-control-box disabled">
+                <div class="slider-header">
+                    <label for="fan-slider">Target Kecepatan Kipas Manual:</label>
+                    <strong><span id="slider-value">0</span>%</strong>
+                </div>
+
+                <input
+                    type="range"
+                    id="fan-slider"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value="0"
+                    disabled
+                >
+
+                <div class="preset-buttons">
+                    <button type="button" class="btn-preset" onclick="setPresetSpeed(0)" disabled>OFF (0%)</button>
+                    <button type="button" class="btn-preset" onclick="setPresetSpeed(30)" disabled>LOW (30%)</button>
+                    <button type="button" class="btn-preset" onclick="setPresetSpeed(60)" disabled>MED (60%)</button>
+                    <button type="button" class="btn-preset" onclick="setPresetSpeed(100)" disabled>MAX (100%)</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- LIVE CAMERA -->
+        <section class="panel camera-panel">
+            <div class="panel-header">
+                <div>
+                    <h2>📷 LIVE CAMERA DETECTION</h2>
+                    <p>Pemantauan manusia secara real-time menggunakan YOLOv8</p>
+                </div>
+
+                <span class="live-badge">
+                    <span class="live-dot"></span>
+                    LIVE
+                </span>
+            </div>
+
+            <div class="camera">
+                <img
+                    id="camera-stream"
+                    src=""
+                    alt="Menunggu Stream Kamera YOLOv8 dari Laptop..."
+                >
+            </div>
+
+            <div class="camera-info">
+                <span>● Webcam Laptop</span>
+                <span>● YOLOv8 Detection</span>
+                <span>● Cloud Sync (Vercel)</span>
+            </div>
+        </section>
+
+        <!-- GRAFIK -->
+        <section class="charts">
+            <div class="panel chart-panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>📈 GRAFIK SUHU RUANGAN</h2>
+                        <p>Perubahan suhu berdasarkan pembacaan DHT11</p>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="temperatureChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel chart-panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>👥 GRAFIK JUMLAH ORANG</h2>
+                        <p>Perubahan jumlah orang dalam ruangan</p>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="peopleChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- INFORMASI SISTEM -->
+        <section class="panel information-panel">
+            <div class="panel-header">
+                <div>
+                    <h2>⚙️ INFORMASI SISTEM</h2>
+                    <p>Konfigurasi Smart Room Monitoring</p>
+                </div>
+            </div>
+
+            <div class="information-grid">
+                <div class="info-item">
+                    <span>Mode Kendali</span>
+                    <strong id="info-mode" class="auto-label">OTOMATIS</strong>
+                </div>
+
+                <div class="info-item">
+                    <span>Metode Kendali</span>
+                    <strong id="info-method">FUZZY LOGIC</strong>
+                </div>
+
+                <div class="info-item">
+                    <span>Kontroler</span>
+                    <strong id="info-esp">ESP32 DEVKIT V1 (OFFLINE)</strong>
+                </div>
+
+                <div class="info-item">
+                    <span>Aktuator</span>
+                    <strong>KIPAS DC 12V</strong>
+                </div>
+
+                <div class="info-item">
+                    <span>Sensor Suhu</span>
+                    <strong>DHT11</strong>
+                </div>
+
+                <div class="info-item">
+                    <span>Deteksi Manusia</span>
+                    <strong>YOLOv8</strong>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer>
+        <h3>SMART ROOM MONITORING SYSTEM</h3>
+        <p>Sistem Kendali Cerdas</p>
+        <p>© 2026 Smart Room Monitoring</p>
+    </footer>
+
+    <!-- JAVASCRIPT -->
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+
+</html>
